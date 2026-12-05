@@ -80,7 +80,7 @@ print(open_days)
 ## Rate Limits
 
 <Warning>
-Polling `realtime()` in a tight loop consumes your daily API quota quickly. On paid plans, poll **at most once every few seconds** per unique symbol or basket. Batch up to 200 comma-separated symbols into one request when monitoring a watchlist. See [Rate Limits](/rate-limits) for per-plan quotas and best-practice guidance.
+Polling `realtime()` in a tight loop can exceed your request quota. Use one shared request budget across your jobs based on your plan's limit. Batch up to 200 comma-separated symbols into one request when monitoring a watchlist. See [Rate Limits](/rate-limits) for per-plan quotas and best-practice guidance.
 </Warning>
 
 ## Pairing Quotes with News

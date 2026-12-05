@@ -14,7 +14,7 @@ AShareHub uses [httpx](https://www.python-httpx.org/) under the hood for all HTT
 | `403` | Forbidden — feature not on your plan | Upgrade your plan to access this endpoint |
 | `404` | Endpoint not found | Check the method name in the [API reference](/api/market-daily) |
 | `422` | Unprocessable — invalid symbol or direct REST date format | Use suffixed symbols such as `000001.SZ` and compact `YYYYMMDD` dates |
-| `429` | Rate limit exceeded | Back off and retry; see [Rate Limits](/rate-limits) for per-plan quotas |
+| `429` | Rate limit exceeded | Follow `Retry-After` for paid minute limits. See [Rate Limits](/rate-limits) for reset times. |
 | `500` | Server error | Retry with exponential backoff; contact support if the error persists |
 
 ## Handling Errors in Practice
@@ -34,8 +34,11 @@ except httpx.HTTPStatusError as e:
     if e.response.status_code == 401:
         print("Invalid API key — check your key at asharehub.com/console")
     elif e.response.status_code == 429:
-        print("Rate limit exceeded — waiting before retrying")
-        time.sleep(60)
+        retry_after = e.response.headers.get("Retry-After")
+        if retry_after is None:
+            raise
+        time.sleep(int(retry_after))
+        df = client.market_daily(symbol="000001.SZ", start_date="20240101")
     elif e.response.status_code == 422:
         print("Invalid symbol format — use suffixed codes like 000001.SZ")
     else:
@@ -59,25 +62,30 @@ This behaviour is consistent across all 38 endpoints: `df.empty == True` means "
 
 ## Retry with Exponential Backoff
 
-For rate-limited (`429`) or transient server errors (`500`), a simple retry helper with exponential backoff keeps your pipeline running without manual intervention.
+For paid minute limits, wait at least as long as `Retry-After`. For transient server errors, use a bounded retry with exponential backoff.
 
 ```python
 import time
 import httpx
 
 def fetch_with_retry(fn, retries=3, backoff=5):
-    """Call fn() up to `retries` times, doubling the wait after each 429."""
+    """Call fn() up to retries times."""
     for attempt in range(retries):
         try:
             df = fn()
             return df
         except httpx.HTTPStatusError as e:
-            if e.response.status_code == 429 and attempt < retries - 1:
-                wait = backoff * (2 ** attempt)
-                print(f"Rate limited — retrying in {wait}s (attempt {attempt + 1}/{retries})")
-                time.sleep(wait)
-            else:
+            wait = backoff * (2 ** attempt)
+            if e.response.status_code == 429:
+                retry_after = e.response.headers.get("Retry-After")
+                if retry_after is None:
+                    raise
+                wait = max(wait, int(retry_after))
+            elif e.response.status_code not in (500, 502, 503, 504):
                 raise
+            if attempt == retries - 1:
+                raise
+            time.sleep(wait)
 
 # Usage
 df = fetch_with_retry(
@@ -85,7 +93,7 @@ df = fetch_with_retry(
 )
 ```
 
-The backoff sequence for the default parameters is 5 s → 10 s → 20 s. Increase `backoff` or `retries` for batch jobs that run against higher-volume endpoints.
+With the defaults, the two retries wait at least 5 and 10 seconds respectively. A paid rate-limit response can require a longer wait.
 
 ## Always Close the Client
 
@@ -110,4 +118,4 @@ If you instantiate the client outside a `with` block, call `client.close()` expl
 
 ---
 
-For full details on per-plan request quotas and burst limits, see [Rate Limits](/rate-limits).
+For full details on per-plan request quotas, see [Rate Limits](/rate-limits).

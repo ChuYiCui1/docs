@@ -86,7 +86,7 @@ A `401` response means the `X-API-Key` header was absent, malformed, or does not
 
 ### HTTP 429 — Rate limit exceeded
 
-A `429` response means your account has exhausted its daily request quota. The free tier allows 100 requests per day. See the [rate limits](/rate-limits) page for details on plan limits and reset windows.
+A `429` response means you reached the current request limit. Free uses a daily quota. Pro and Business use a shared account quota that resets each minute. See the [rate limits](/rate-limits) page for details on plan limits and reset windows.
 
 ### Error handling example
 
