@@ -1,28 +1,26 @@
 ---
 title: "Rate Limits and Request Quotas in AShareHub"
 sidebarTitle: "Rate Limits"
-description: "Understand AShareHub daily request quotas, HTTP 429 errors, and best practices for staying within your plan's limits when building data pipelines."
+description: "Understand AShareHub request quotas, HTTP 429 errors, and best practices for staying within your plan's limits when building data pipelines."
 ---
 
-Every AShareHub plan enforces a daily request quota that resets at midnight UTC. Understanding how that quota works — and how to write SDK code that handles it gracefully — helps you build reliable data pipelines without unexpected interruptions. This page explains the limits for each plan, what happens when you exceed them, and practical techniques for keeping your usage efficient.
+Free requests are counted per API key per day and reset at midnight in Asia/Shanghai. Pro and Business requests are counted per account across all data endpoints. Their quotas reset at the start of each minute.
 
-## Daily Limits by Plan
+## Request Limits by Plan
 
-Each API key is associated with exactly one plan, and all requests made with that key count toward the same daily quota.
-
-| Plan | Price | Daily Request Limit |
-|------|-------|---------------------|
-| Free | $0 | 100 requests/day |
-| Pro | $49/month | 10,000 requests/day |
-| Business | $99/month | 50,000 requests/day |
+| Plan | Request limit |
+|------|---------------|
+| Free | 100 requests/day per API key |
+| Pro | 60 requests/minute per account |
+| Business | 180 requests/minute per account |
 
 See [Plans](/plans) for a full feature comparison across all tiers.
 
 ## What Happens When You Exceed the Limit
 
-When you exhaust your daily quota, the AShareHub API returns an **HTTP 429 Too Many Requests** response. The SDK surfaces this as an `httpx.HTTPStatusError` with `status_code` set to `429`. Your application will not receive any data for that request.
+When you reach your request limit, the AShareHub API returns an **HTTP 429 Too Many Requests** response. The SDK surfaces this as an `httpx.HTTPStatusError` with `status_code` set to `429`. Your application will not receive any data for that request.
 
-Your quota resets automatically at **midnight UTC**. You do not need to contact support or take any action — subsequent requests after the reset will succeed normally.
+For paid minute limits, the `Retry-After` response header gives the number of seconds to wait before trying again. Free accounts can resume after midnight in Asia/Shanghai.
 
 ### Detecting and Handling a 429 Error
 
@@ -36,16 +34,22 @@ try:
     df = client.market_daily(symbol="000001.SZ")
 except httpx.HTTPStatusError as e:
     if e.response.status_code == 429:
-        print("Daily quota reached — resets at midnight UTC")
+        retry_after = e.response.headers.get("Retry-After")
+        if retry_after is None:
+            raise
+        time.sleep(int(retry_after))
+        df = client.market_daily(symbol="000001.SZ")
+    else:
+        raise
 ```
 
 <Warning>
-  A 429 response means your daily quota is fully exhausted — retrying the same request immediately will not succeed. Wait until after midnight UTC for the quota to reset, or upgrade your plan to continue making requests today.
+  When you receive a 429, pause requests until the next quota window.
 </Warning>
 
 ## Best Practices for Staying Within Your Limits
 
-Applying a few simple patterns lets you accomplish more with fewer API requests, keeping you comfortably within your plan's daily quota.
+Applying a few simple patterns lets you accomplish more with fewer API requests, keeping you comfortably within your plan's quota.
 
 **Narrow queries with date ranges.** Pass `start_date` and `end_date` to every method that accepts them. Fetching only the date window you actually need avoids pulling redundant historical rows, which is especially important on the Free plan.
 
@@ -78,7 +82,7 @@ symbols = ["000001.SZ", "000002.SZ", "600036.SH"]  # extend up to 200
 df = client.realtime(symbol=",".join(symbols))
 ```
 
-**Avoid unnecessary polling.** Real-time data is valuable only when your use case actually requires it. If you are building a daily analytics job, schedule it to run once per day rather than polling `realtime()` on a tight loop — every call counts against your daily quota.
+**Avoid unnecessary polling.** Real-time data is valuable only when your use case actually requires it. If you are building a daily analytics job, schedule it to run once per day rather than polling `realtime()` on a tight loop. Each call counts against your plan's quota.
 
 **Use date and semantic filters.** V2 applies fixed server-side row caps and does not accept `limit` or `offset`. Use `start_date`/`end_date`, an exact `trade_date`, `symbol`, or endpoint-specific filters to keep each result bounded. Split very large histories into non-overlapping date windows and cache completed windows locally.
 

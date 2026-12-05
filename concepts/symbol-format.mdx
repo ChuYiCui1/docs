@@ -67,5 +67,5 @@ print(df[["symbol", "close", "pct_chg"]])
 ```
 
 <Tip>
-  Batching symbols in a single `realtime()` call counts as one API request against your daily quota, regardless of how many symbols you include (up to the 200-symbol limit). Use batching whenever you need quotes for a basket of stocks.
+  Batching symbols in a single `realtime()` call counts as one API request against your request quota, regardless of how many symbols you include (up to the 200-symbol limit). Use batching whenever you need quotes for a basket of stocks.
 </Tip>
