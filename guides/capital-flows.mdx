@@ -8,7 +8,7 @@ Capital-flow data reveals who is buying and selling the A-share market beyond wh
 
 ## Stock Connect Aggregate Flows (HSGT)
 
-`moneyflow_hsgt()` returns unchanged source values by trading date for northbound and southbound Stock Connect. The series are not uniformly daily net buying. See [the field definitions](/api/moneyflow-hsgt) before comparing historical values.
+`moneyflow_hsgt()` returns unchanged source values by trading date for northbound and southbound Stock Connect. From 2024-08-19, the northbound aggregate and available channel values are gross turnover, not net buying. See [the field definitions](/api/moneyflow-hsgt) before comparing historical values.
 
 ```python
 from asharehub import AShareHub
@@ -16,7 +16,7 @@ from asharehub import AShareHub
 client = AShareHub(api_key="ash_your_key")
 
 df = client.moneyflow_hsgt(
-    start_date="20240101",
+    start_date="20240819",
 )
 print(df[["trade_date", "north_money", "south_money",
           "hgt_ss", "hgt_sz", "ggt_ss", "ggt_sz"]])
@@ -27,11 +27,13 @@ Key columns returned:
 | Column | Description |
 |--------|-------------|
 | `north_money` | Raw northbound aggregate; daily gross turnover from 2024-08-19 (CNY millions) |
-| `south_money` | Raw southbound aggregate; recent samples are cumulative net turnover (HKD hundreds of millions) |
-| `hgt_ss` | Northbound via Shanghai (沪股通); nullable |
-| `hgt_sz` | Northbound via Shenzhen (深股通); nullable |
+| `south_money` | Raw southbound aggregate; verified samples are cumulative net turnover (HKD hundreds of millions) |
+| `hgt_ss` | Northbound via Shanghai (沪股通), Tushare `hgt` (CNY millions); nullable |
+| `hgt_sz` | Northbound via Shenzhen (深股通), Tushare `sgt` (CNY millions); nullable |
 | `ggt_ss` | Southbound via Shanghai (港股通沪) |
 | `ggt_sz` | Southbound via Shenzhen (港股通深) |
+
+Verified historical channel values were backfilled where available. Treat a missing channel as unavailable, not zero; don't infer its value from the aggregate.
 
 ## Per-Stock Money Flow
 

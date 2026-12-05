@@ -1,10 +1,10 @@
 ---
 title: "moneyflow_hsgt — Stock Connect Capital Flows"
 sidebarTitle: "moneyflow_hsgt"
-description: "Retrieve unchanged Stock Connect source figures by trading date, with date-specific definitions for northbound and southbound aggregates."
+description: "Stock Connect values by trading date. Northbound is turnover from 2024-08-19; the Shanghai and Shenzhen channel fields are nullable."
 ---
 
-The `moneyflow_hsgt` method returns unchanged source values for northbound and southbound Stock Connect, through Shanghai and Shenzhen. The source definition depends on the field and date; this is not a uniform daily net-buy series. After the [2024-08-19 disclosure change](https://www.hkex.com.hk/-/media/HKEX-Market/Services/Circulars-and-Notices/Participant-and-Members-Circulars/SEHK/2024/CT11024E.pdf), do not compare northbound turnover directly with earlier net-flow data.
+The `moneyflow_hsgt` method returns northbound and southbound Stock Connect source values by trading date. The endpoint preserves the original values without unit conversion. From the [2024-08-19 disclosure change](https://www.hkex.com.hk/-/media/HKEX-Market/Services/Circulars-and-Notices/Participant-and-Members-Circulars/SEHK/2024/CT11024E.pdf), the northbound aggregate and both northbound channels report daily gross turnover, not net buying. Do not compare turnover directly with earlier net-flow data or subtract one channel from another to infer net buying.
 
 ```python
 client.moneyflow_hsgt(
@@ -49,11 +49,11 @@ Each row in the returned DataFrame corresponds to one trading date.
 </ResponseField>
 
 <ResponseField name="hgt_ss" type="float">
-  Raw northbound figure via Shanghai (沪股通), if available. Missing is not zero.
+  Northbound via Shanghai (沪股通), mapped from Tushare `hgt` in CNY millions. Returns `null` if unavailable.
 </ResponseField>
 
 <ResponseField name="hgt_sz" type="float">
-  Raw northbound figure via Shenzhen (深股通), if available. Missing is not zero.
+  Northbound via Shenzhen (深股通), mapped from Tushare `sgt` in CNY millions. Returns `null` if unavailable.
 </ResponseField>
 
 <ResponseField name="north_money" type="float">
@@ -61,8 +61,12 @@ Each row in the returned DataFrame corresponds to one trading date.
 </ResponseField>
 
 <ResponseField name="south_money" type="float">
-  Raw southbound aggregate. Recent samples reflect cumulative net turnover (HKD hundreds of millions), not daily net buying. Check historical definitions by date.
+  Raw southbound aggregate. Verified samples (e.g. 2026-12-04) reflect cumulative net turnover (HKD hundreds of millions), not daily net buying. Check historical definitions by date.
 </ResponseField>
+
+<Note>
+  Verified historical channel values were backfilled where available; coverage is partial. A missing channel is not zero. Do not derive either channel from the aggregate. The API continues to use `hgt_ss` and `hgt_sz`, not the upstream names.
+</Note>
 
 ## Example
 
@@ -71,13 +75,9 @@ from asharehub import AShareHub
 
 client = AShareHub(api_key="ash_...")
 
-# Fetch Stock Connect source values after the northbound disclosure change
-df = client.moneyflow_hsgt(
-    start_date="20240819",
-    end_date="20240830",
-)
-
-print(df[["trade_date", "north_money", "south_money"]])
+# 2024-08-19: northbound total and channel turnover (CNY millions)
+df = client.moneyflow_hsgt(trade_date="20240819")
+print(df[["trade_date", "north_money", "hgt_ss", "hgt_sz"]])
 ```
 
 <!-- BEGIN GENERATED ASHAREHUB CONTRACT -->
