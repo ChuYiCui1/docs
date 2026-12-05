@@ -8,7 +8,7 @@ Capital-flow data reveals who is buying and selling the A-share market beyond wh
 
 ## Stock Connect Aggregate Flows (HSGT)
 
-`moneyflow_hsgt()` returns the daily aggregate net capital flows through the Shanghai–Hong Kong Stock Connect (HGT) and the Shenzhen–Hong Kong Stock Connect (GGT). Northbound money flows from Hong Kong into A-shares; southbound flows from the mainland into Hong Kong-listed stocks.
+`moneyflow_hsgt()` returns unchanged source values by trading date for northbound and southbound Stock Connect. The series are not uniformly daily net buying. See [the field definitions](/api/moneyflow-hsgt) before comparing historical values.
 
 ```python
 from asharehub import AShareHub
@@ -26,14 +26,12 @@ Key columns returned:
 
 | Column | Description |
 |--------|-------------|
-| `north_money` | Total net northbound flow (HGT + GGT, CNY millions) |
-| `south_money` | Total net southbound flow (CNY millions) |
-| `hgt_ss` | Shanghai-leg northbound via HGT (沪股通) |
-| `hgt_sz` | Shenzhen-leg northbound via GGT (深股通) |
-| `ggt_ss` | Shanghai-leg southbound via GGT (港股通沪) |
-| `ggt_sz` | Shenzhen-leg southbound via GGT (港股通深) |
-
-**HGT** (沪港通) links the SSE and the HKEX; **GGT** (深港通) links the SZSE and the HKEX. Positive `north_money` means foreign investors are net buyers of A-shares on that day.
+| `north_money` | Raw northbound aggregate; daily gross turnover from 2024-08-19 (CNY millions) |
+| `south_money` | Raw southbound aggregate; recent samples are cumulative net turnover (HKD hundreds of millions) |
+| `hgt_ss` | Northbound via Shanghai (沪股通); nullable |
+| `hgt_sz` | Northbound via Shenzhen (深股通); nullable |
+| `ggt_ss` | Southbound via Shanghai (港股通沪) |
+| `ggt_sz` | Southbound via Shenzhen (港股通深) |
 
 ## Per-Stock Money Flow
 
@@ -112,12 +110,11 @@ print(df[["trade_date", "cost_5pct", "cost_50pct", "cost_95pct",
 A `winner_rate` above 80 % means most holders are sitting on gains — often a precondition for distribution pressure. A `winner_rate` below 20 % can signal a deeply oversold base.
 
 <Tip>
-Combine `moneyflow_hsgt()` with `index_daily()` to measure the rolling correlation between northbound net flows and CSI 300 daily returns. Days with large northbound inflows have historically preceded positive short-term index returns.
+You can join northbound turnover with CSI 300 returns by trading date to compare trading activity and index performance after the disclosure change. Turnover does not indicate buying or selling direction.
 
 ```python
-flows = client.moneyflow_hsgt(start_date="20240101")
-index = client.index_daily(symbol="000300.SH", start_date="20240101")
-import pandas as pd
+flows = client.moneyflow_hsgt(start_date="20240819")
+index = client.index_daily(symbol="000300.SH", start_date="20240819")
 merged = flows.merge(index[["trade_date", "pct_chg"]], on="trade_date")
 print(merged[["trade_date", "north_money", "pct_chg"]].head())
 ```

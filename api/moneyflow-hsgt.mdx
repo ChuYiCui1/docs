@@ -1,10 +1,10 @@
 ---
 title: "moneyflow_hsgt — Stock Connect Capital Flows"
 sidebarTitle: "moneyflow_hsgt"
-description: "Retrieve daily Stock Connect aggregate capital flows between Hong Kong and mainland China, including HGT (Shanghai), GGT (Shenzhen), and net totals."
+description: "Retrieve unchanged Stock Connect source figures by trading date, with date-specific definitions for northbound and southbound aggregates."
 ---
 
-The `moneyflow_hsgt` method returns daily aggregate capital flow data for the Shanghai–Hong Kong Stock Connect (HGT, 沪港通) and the Shenzhen–Hong Kong Stock Connect (GGT, 深港通). Each row covers one trading day and breaks down net flows into the four channels — HGT buy (SS) and sell (SZ) legs and GGT equivalents — as well as aggregate northbound and southbound net figures. Because this is a market-wide aggregate, there is no `symbol` filter; use `start_date` and `end_date` to scope the date range you need.
+The `moneyflow_hsgt` method returns unchanged source values for northbound and southbound Stock Connect, through Shanghai and Shenzhen. The source definition depends on the field and date; this is not a uniform daily net-buy series. After the [2024-08-19 disclosure change](https://www.hkex.com.hk/-/media/HKEX-Market/Services/Circulars-and-Notices/Participant-and-Members-Circulars/SEHK/2024/CT11024E.pdf), do not compare northbound turnover directly with earlier net-flow data.
 
 ```python
 client.moneyflow_hsgt(
@@ -34,39 +34,35 @@ client.moneyflow_hsgt(
 
 ## Response Fields
 
-Each row in the returned DataFrame corresponds to one calendar day.
+Each row in the returned DataFrame corresponds to one trading date.
 
 <ResponseField name="trade_date" type="date">
   The trading date for this flow record (`YYYYMMDD`).
 </ResponseField>
 
 <ResponseField name="ggt_ss" type="float">
-  GGT (Shen-Gang Tong / Shenzhen–HK Connect) net buy amount via the Shanghai leg, in CNY 100 millions (亿元).
+  Southbound via Shanghai (港股通沪). Recent samples use HKD hundreds of millions.
 </ResponseField>
 
 <ResponseField name="ggt_sz" type="float">
-  GGT net buy amount via the Shenzhen leg, in CNY 100 millions.
+  Southbound via Shenzhen (港股通深). Recent samples use HKD hundreds of millions.
 </ResponseField>
 
 <ResponseField name="hgt_ss" type="float">
-  HGT (Hu-Gang Tong / Shanghai–HK Connect) net buy amount via the Shanghai leg, in CNY 100 millions.
+  Raw northbound figure via Shanghai (沪股通), if available. Missing is not zero.
 </ResponseField>
 
 <ResponseField name="hgt_sz" type="float">
-  HGT net buy amount via the Shenzhen leg, in CNY 100 millions.
+  Raw northbound figure via Shenzhen (深股通), if available. Missing is not zero.
 </ResponseField>
 
 <ResponseField name="north_money" type="float">
-  Total **northbound** net capital inflow for the day (mainland-bound), in CNY 100 millions. A positive value means net buying of A-shares by Hong Kong/foreign investors.
+  Raw northbound aggregate (CNY millions). From 2024-08-19 it reports daily gross turnover, not net buying.
 </ResponseField>
 
 <ResponseField name="south_money" type="float">
-  Total **southbound** net capital inflow for the day (HK-bound), in CNY 100 millions. A positive value means net buying of HK stocks by mainland investors.
+  Raw southbound aggregate. Recent samples reflect cumulative net turnover (HKD hundreds of millions), not daily net buying. Check historical definitions by date.
 </ResponseField>
-
-<Tip>
-  **HGT** (沪港通, Hu-Gang Tong) connects the Shanghai Stock Exchange with Hong Kong. **GGT** (深港通, Shen-Gang Tong) connects the Shenzhen Stock Exchange with Hong Kong. `north_money` = HGT + GGT combined northbound net; `south_money` = the equivalent southbound aggregate.
-</Tip>
 
 ## Example
 
@@ -75,17 +71,13 @@ from asharehub import AShareHub
 
 client = AShareHub(api_key="ash_...")
 
-# Fetch the last 20 trading days of Stock Connect flows
+# Fetch Stock Connect source values after the northbound disclosure change
 df = client.moneyflow_hsgt(
-    start_date="20240101",
-    end_date="20240131",
+    start_date="20240819",
+    end_date="20240830",
 )
 
 print(df[["trade_date", "north_money", "south_money"]])
-
-# Find the 5 days with the largest northbound inflow
-top_inflow = df.nlargest(5, "north_money")
-print(top_inflow)
 ```
 
 <!-- BEGIN GENERATED ASHAREHUB CONTRACT -->
